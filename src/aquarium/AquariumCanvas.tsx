@@ -314,16 +314,19 @@ export function AquariumCanvas({
       }
 
       const bodyWidth = 10.5;
-      const mainColor = species === 'spotted' ? 0xfef9c3 : 0xfb923c;
-      const outlineColor = species === 'spotted' ? 0x0f766e : 0x9a3412;
+      // 斑點花園鰻 (Heteroconger hassi): 潔白乳灰底色＋細密黑灰斑點與經典大黑斑
+      // 橘白條紋花園鰻 (Gorgasia preclara): 亮橘底色＋鮮明純白環狀條紋
+      const mainColor = species === 'spotted' ? 0xf8fafc : 0xf97316;
+      const outlineColor = species === 'spotted' ? 0x64748b : 0xc2410c;
 
       // Subtle cel outline so eels pop cleanly on sunlit sand
       g.moveTo(pts[0]!.x, pts[0]!.y);
       for (let s = 1; s <= segs; s++) {
         g.lineTo(pts[s]!.x, pts[s]!.y);
       }
-      g.stroke({ width: bodyWidth + 3, color: outlineColor, alpha: 0.75, cap: 'round', join: 'round' });
+      g.stroke({ width: bodyWidth + 2.8, color: outlineColor, alpha: 0.78, cap: 'round', join: 'round' });
 
+      // Main body fill
       g.moveTo(pts[0]!.x, pts[0]!.y);
       for (let s = 1; s <= segs; s++) {
         g.lineTo(pts[s]!.x, pts[s]!.y);
@@ -331,27 +334,42 @@ export function AquariumCanvas({
       g.stroke({ width: bodyWidth, color: mainColor, cap: 'round', join: 'round' });
 
       if (species === 'striped') {
-        for (const idx of [2, 4]) {
-          const pt = pts[idx]!;
-          g.circle(pt.x, pt.y, bodyWidth * 0.5).fill(0xffffff);
+        // 橘白相間環狀條紋（沿著身體切線繪製俐落白色環帶）
+        for (const idx of [1, 3, 5]) {
+          const p0 = pts[idx - 1]!;
+          const p1 = pts[idx]!;
+          const mx0 = p0.x + (p1.x - p0.x) * 0.22;
+          const my0 = p0.y + (p1.y - p0.y) * 0.22;
+          const mx1 = p0.x + (p1.x - p0.x) * 0.78;
+          const my1 = p0.y + (p1.y - p0.y) * 0.78;
+          g.moveTo(mx0, my0)
+            .lineTo(mx1, my1)
+            .stroke({ width: bodyWidth - 0.6, color: 0xffffff, cap: 'butt' });
         }
       } else {
-        const ptNeck = pts[4]!;
-        g.circle(ptNeck.x - 2, ptNeck.y, 2.2).fill(0x1e293b);
-        g.circle(ptNeck.x + 2, ptNeck.y, 1.8).fill(0x1e293b);
+        // 哈氏斑點花園鰻：細密灰黑小斑點＋兩處經典大黑圓斑
+        for (let s = 1; s < segs; s++) {
+          const pt = pts[s]!;
+          const offset = s % 2 === 0 ? -2.2 : 2.1;
+          g.circle(pt.x + offset, pt.y + 1.4, 1.25).fill(0x475569);
+          g.circle(pt.x - offset * 0.85, pt.y - 1.8, 1.1).fill(0x334155);
+        }
+        // 鰓部與中段標誌性大黑斑
+        const ptGill = pts[4]!;
+        g.ellipse(ptGill.x - 1.2, ptGill.y, 2.7, 2.1).fill(0x1e293b);
         const ptMid = pts[2]!;
-        g.circle(ptMid.x, ptMid.y, 2).fill(0x1e293b);
+        g.ellipse(ptMid.x + 1.4, ptMid.y, 2.6, 2.0).fill(0x1e293b);
       }
 
       const head = pts[segs]!;
-      g.circle(head.x, head.y, bodyWidth * 0.6).fill(mainColor).stroke({ width: 1.5, color: outlineColor, alpha: 0.75 });
+      g.circle(head.x, head.y, bodyWidth * 0.58).fill(mainColor).stroke({ width: 1.5, color: outlineColor, alpha: 0.78 });
       const eyeOffset = 2.8;
-      g.circle(head.x - eyeOffset, head.y - 1, 2.6).fill(0xffffff);
-      g.circle(head.x + eyeOffset, head.y - 1, 2.6).fill(0xffffff);
-      g.circle(head.x - eyeOffset, head.y - 1, 1.6).fill(0x0f172a);
-      g.circle(head.x + eyeOffset, head.y - 1, 1.6).fill(0x0f172a);
-      g.circle(head.x - eyeOffset - 0.6, head.y - 1.6, 0.8).fill(0xffffff);
-      g.circle(head.x + eyeOffset - 0.6, head.y - 1.6, 0.8).fill(0xffffff);
+      g.circle(head.x - eyeOffset, head.y - 1, 2.5).fill(0xffffff).stroke({ width: 0.8, color: outlineColor, alpha: 0.6 });
+      g.circle(head.x + eyeOffset, head.y - 1, 2.5).fill(0xffffff).stroke({ width: 0.8, color: outlineColor, alpha: 0.6 });
+      g.circle(head.x - eyeOffset, head.y - 1, 1.5).fill(0x0f172a);
+      g.circle(head.x + eyeOffset, head.y - 1, 1.5).fill(0x0f172a);
+      g.circle(head.x - eyeOffset - 0.5, head.y - 1.5, 0.75).fill(0xffffff);
+      g.circle(head.x + eyeOffset - 0.5, head.y - 1.5, 0.75).fill(0xffffff);
     }
 
     function drawFeatureFishGfx(
