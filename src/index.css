@@ -27,7 +27,7 @@ body,
   height: 100%;
   overflow: hidden;
   overscroll-behavior: none;
-  background: linear-gradient(180deg, #0b4f78 0%, #073252 60%, #041d33 100%);
+  background: linear-gradient(180deg, #06b6d4 0%, #0284c7 55%, #1e3a8a 100%);
 }
 
 .app-shell {
@@ -65,14 +65,14 @@ body,
   gap: 8px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(6, 36, 61, 0.72);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(186, 230, 253, 0.25);
+  background: rgba(7, 75, 116, 0.68);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(254, 240, 138, 0.45);
   color: #f0f9ff;
   font-size: 14px;
   font-weight: 600;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 6px 20px rgba(3, 105, 161, 0.35);
 }
 
 .hud-actions {
@@ -90,14 +90,15 @@ body,
   height: 42px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid rgba(186, 230, 253, 0.3);
-  background: rgba(6, 36, 61, 0.76);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(254, 240, 138, 0.45);
+  background: rgba(7, 75, 116, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   color: #f0f9ff;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
+  box-shadow: 0 4px 14px rgba(3, 105, 161, 0.32);
   transition: transform 0.12s ease, background 0.15s ease;
 }
 

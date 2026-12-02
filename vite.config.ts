@@ -14,8 +14,8 @@ export default defineConfig(({ mode }) => ({
         name: '塗鴉水族箱',
         short_name: '塗鴉水族箱',
         description: '掃描小朋友的塗鴉圖紙，讓專屬海洋生物在手機水族箱中游動！',
-        theme_color: '#0c4a6e',
-        background_color: '#082f49',
+        theme_color: '#0891b2',
+        background_color: '#0369a1',
         display: 'standalone',
         orientation: 'any',
         icons: [
@@ -32,7 +32,7 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,json,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,jpg,svg,json,webmanifest}'],
         globIgnores: ['**/*-canon-outline.png', '**/*-mask.png'],
       },
     }),

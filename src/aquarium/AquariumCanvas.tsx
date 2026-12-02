@@ -4,6 +4,7 @@ import {
   Container,
   Graphics,
   MeshPlane,
+  Sprite,
   Text,
   Texture,
   type FederatedPointerEvent,
@@ -134,8 +135,30 @@ interface SeaweedItem {
   baseY: number;
   height: number;
   hue: number;
+  highlightHue: number;
   phase: number;
   exciteTimer: number;
+}
+
+interface AnemoneItem {
+  readonly gfx: Graphics;
+  baseX: number;
+  baseY: number;
+  radius: number;
+  baseColor: number;
+  tipColor: number;
+  phase: number;
+  exciteTimer: number;
+}
+
+interface SparkleParticle {
+  readonly gfx: Graphics;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  phase: number;
+  maxAlpha: number;
 }
 
 export function AquariumCanvas({
@@ -178,7 +201,12 @@ export function AquariumCanvas({
     const bubbles: BubbleParticle[] = [];
     const ripples: RippleFx[] = [];
     const seaweeds: SeaweedItem[] = [];
+    const anemones: AnemoneItem[] = [];
+    const sparkles: SparkleParticle[] = [];
     const caustics: Graphics[] = [];
+
+    let backdropSprite: Sprite | null = null;
+    let backdropTex: Texture | null = null;
 
     let starfishGfx: Graphics | null = null;
     let starfishSpin = 0;
@@ -247,27 +275,25 @@ export function AquariumCanvas({
       const pts: number[] = [];
       for (let i = 0; i < 10; i++) {
         const angle = (i * Math.PI) / 5 - Math.PI / 2;
-        const r = i % 2 === 0 ? radius : radius * 0.44;
+        const r = i % 2 === 0 ? radius : radius * 0.46;
         pts.push(Math.cos(angle) * r, Math.sin(angle) * r);
       }
-      g.poly(pts).fill(color).stroke({ width: 2, color: 0x9a3412, alpha: 0.6 });
-      g.circle(-4, -3, 2).fill(0x1e293b);
-      g.circle(4, -3, 2).fill(0x1e293b);
-    }
-
-    function drawCoral(g: Graphics, scale: number): void {
-      g.clear();
-      const branches = [
-        [0, 0, -14, -46],
-        [-8, -22, -26, -42],
-        [4, -18, 22, -48],
-        [12, -32, 28, -32],
-      ] as const;
-      for (const [x0, y0, x1, y1] of branches) {
-        g.moveTo(x0 * scale, y0 * scale)
-          .lineTo(x1 * scale, y1 * scale)
-          .stroke({ width: 10 * scale, color: 0xfb7185, cap: 'round' });
+      // Cel-shaded bright tropical starfish
+      g.poly(pts).fill(color).stroke({ width: 2.5, color: 0x9d174d, alpha: 0.85 });
+      // Decorative sunny dots along arms
+      for (let i = 0; i < 5; i++) {
+        const angle = (i * Math.PI * 2) / 5 - Math.PI / 2;
+        g.circle(Math.cos(angle) * radius * 0.52, Math.sin(angle) * radius * 0.52, 2.4).fill(0xfef08a);
       }
+      // Cute rosy cheeks & glossy Disney eyes
+      g.circle(-7.5, 1.5, 2.4).fill({ color: 0xfda4af, alpha: 0.75 });
+      g.circle(7.5, 1.5, 2.4).fill({ color: 0xfda4af, alpha: 0.75 });
+      g.circle(-4.2, -2.8, 3.2).fill(0xffffff).stroke({ width: 1, color: 0x4c1d95 });
+      g.circle(4.2, -2.8, 3.2).fill(0xffffff).stroke({ width: 1, color: 0x4c1d95 });
+      g.circle(-3.8, -2.8, 1.9).fill(0x1e1b4b);
+      g.circle(4.6, -2.8, 1.9).fill(0x1e1b4b);
+      g.circle(-4.5, -3.7, 0.9).fill(0xffffff);
+      g.circle(3.9, -3.7, 0.9).fill(0xffffff);
     }
 
     function drawGardenEel(
@@ -287,8 +313,16 @@ export function AquariumCanvas({
         pts.push({ x: curve, y: -s * segH });
       }
 
-      const bodyWidth = 10;
-      const mainColor = species === 'spotted' ? 0xfef9c3 : 0xf97316;
+      const bodyWidth = 10.5;
+      const mainColor = species === 'spotted' ? 0xfef9c3 : 0xfb923c;
+      const outlineColor = species === 'spotted' ? 0x0f766e : 0x9a3412;
+
+      // Subtle cel outline so eels pop cleanly on sunlit sand
+      g.moveTo(pts[0]!.x, pts[0]!.y);
+      for (let s = 1; s <= segs; s++) {
+        g.lineTo(pts[s]!.x, pts[s]!.y);
+      }
+      g.stroke({ width: bodyWidth + 3, color: outlineColor, alpha: 0.75, cap: 'round', join: 'round' });
 
       g.moveTo(pts[0]!.x, pts[0]!.y);
       for (let s = 1; s <= segs; s++) {
@@ -299,23 +333,25 @@ export function AquariumCanvas({
       if (species === 'striped') {
         for (const idx of [2, 4]) {
           const pt = pts[idx]!;
-          g.circle(pt.x, pt.y, bodyWidth * 0.52).fill(0xffffff);
+          g.circle(pt.x, pt.y, bodyWidth * 0.5).fill(0xffffff);
         }
       } else {
         const ptNeck = pts[4]!;
-        g.circle(ptNeck.x - 2, ptNeck.y, 2.2).fill(0x0f172a);
-        g.circle(ptNeck.x + 2, ptNeck.y, 1.8).fill(0x0f172a);
+        g.circle(ptNeck.x - 2, ptNeck.y, 2.2).fill(0x1e293b);
+        g.circle(ptNeck.x + 2, ptNeck.y, 1.8).fill(0x1e293b);
         const ptMid = pts[2]!;
-        g.circle(ptMid.x, ptMid.y, 2).fill(0x0f172a);
+        g.circle(ptMid.x, ptMid.y, 2).fill(0x1e293b);
       }
 
       const head = pts[segs]!;
-      g.circle(head.x, head.y, bodyWidth * 0.55).fill(mainColor);
-      const eyeOffset = 2.5;
-      g.circle(head.x - eyeOffset, head.y - 1, 2.2).fill(0x0f172a);
-      g.circle(head.x + eyeOffset, head.y - 1, 2.2).fill(0x0f172a);
-      g.circle(head.x - eyeOffset - 0.6, head.y - 1.6, 0.9).fill(0xffffff);
-      g.circle(head.x + eyeOffset - 0.6, head.y - 1.6, 0.9).fill(0xffffff);
+      g.circle(head.x, head.y, bodyWidth * 0.6).fill(mainColor).stroke({ width: 1.5, color: outlineColor, alpha: 0.75 });
+      const eyeOffset = 2.8;
+      g.circle(head.x - eyeOffset, head.y - 1, 2.6).fill(0xffffff);
+      g.circle(head.x + eyeOffset, head.y - 1, 2.6).fill(0xffffff);
+      g.circle(head.x - eyeOffset, head.y - 1, 1.6).fill(0x0f172a);
+      g.circle(head.x + eyeOffset, head.y - 1, 1.6).fill(0x0f172a);
+      g.circle(head.x - eyeOffset - 0.6, head.y - 1.6, 0.8).fill(0xffffff);
+      g.circle(head.x + eyeOffset - 0.6, head.y - 1.6, 0.8).fill(0xffffff);
     }
 
     function drawFeatureFishGfx(
@@ -327,93 +363,145 @@ export function AquariumCanvas({
       bodyGfx.clear();
       haloGfx.clear();
 
-      const wag = Math.sin(phase * 4) * 5;
+      const wag = Math.sin(phase * 4.2) * 5.5;
+      const finWave = Math.sin(phase * 3.4) * 3;
 
-      let bodyColor = 0xf59e0b;
-      let accentColor = 0x38bdf8;
-      let finColor = 0xd97706;
-      let haloColor = 0x38bdf8;
+      // Vibrant Disney "Under the Sea" tropical color palettes
+      let bodyColor = 0xfde047; // Sunny Flounder gold
+      let bellyColor = 0xfef9c3;
+      let stripeColor = 0x06b6d4; // Turquoise tropical stripes
+      let finColor = 0x38bdf8;
+      let outlineColor = 0x0e7490;
+      let haloColor = 0xfef08a;
 
       if (kind === 'scanner') {
-        bodyColor = 0xf59e0b;
-        accentColor = 0x38bdf8;
-        finColor = 0xd97706;
-        haloColor = 0x38bdf8;
+        bodyColor = 0xfacc15;
+        bellyColor = 0xfef9c3;
+        stripeColor = 0x0ea5e9;
+        finColor = 0x22d3ee;
+        outlineColor = 0x0369a1;
+        haloColor = 0xfde047;
       } else if (kind === 'collection') {
-        bodyColor = 0x6366f1;
-        accentColor = 0xa855f7;
-        finColor = 0x4f46e5;
-        haloColor = 0x818cf8;
+        bodyColor = 0x8b5cf6;
+        bellyColor = 0xddd6fe;
+        stripeColor = 0xfbbf24;
+        finColor = 0xc084fc;
+        outlineColor = 0x4c1d95;
+        haloColor = 0xe879f9;
       } else if (kind === 'sheets') {
-        bodyColor = 0x10b981;
-        accentColor = 0x06b6d4;
-        finColor = 0x059669;
-        haloColor = 0x34d399;
+        bodyColor = 0x14b8a6;
+        bellyColor = 0xa7f3d0;
+        stripeColor = 0xfb7185;
+        finColor = 0x34d399;
+        outlineColor = 0x0f766e;
+        haloColor = 0x5eead4;
       } else if (kind === 'fullscreen') {
-        bodyColor = 0xec4899;
-        accentColor = 0xfbcfe8;
-        finColor = 0xdb2777;
-        haloColor = 0xf472b6;
+        bodyColor = 0xf43f5e;
+        bellyColor = 0xfecdd3;
+        stripeColor = 0xfde047;
+        finColor = 0xfb7185;
+        outlineColor = 0x9f1239;
+        haloColor = 0xfda4af;
       }
 
-      // Ambient aura halo
+      // Soft magical sunlit halo
       haloGfx
-        .ellipse(0, 0, 38, 22)
-        .fill({ color: haloColor, alpha: 0.18 + 0.08 * Math.sin(phase * 2.5) });
+        .ellipse(0, 0, 42, 26)
+        .fill({ color: haloColor, alpha: 0.22 + 0.09 * Math.sin(phase * 2.6) });
 
-      // Wagging tail fin
+      // Flowing translucent ribbon tail fin
       bodyGfx
-        .poly([-22, 0, -36, -13 + wag, -31, wag * 0.5, -36, 13 + wag])
-        .fill(finColor)
-        .stroke({ width: 1.5, color: accentColor, alpha: 0.8 });
+        .moveTo(-20, 0)
+        .bezierCurveTo(-30, -14 + wag, -40, -18 + wag, -37, -3 + wag * 0.6)
+        .bezierCurveTo(-32, wag * 0.4, -32, wag * 0.4, -37, 5 + wag * 0.6)
+        .bezierCurveTo(-40, 18 + wag, -30, 14 + wag, -20, 0)
+        .closePath()
+        .fill({ color: finColor, alpha: 0.9 })
+        .stroke({ width: 1.8, color: outlineColor, alpha: 0.85 });
 
-      // Dorsal fin (top)
+      // Crown-like tropical dorsal fin
       bodyGfx
-        .poly([-8, -12, 4, -22, 14, -10])
-        .fill(accentColor)
-        .stroke({ width: 1.5, color: 0xffffff, alpha: 0.6 });
+        .moveTo(-12, -12)
+        .bezierCurveTo(-6, -26 - finWave * 0.4, 8, -25, 14, -11)
+        .closePath()
+        .fill({ color: finColor, alpha: 0.92 })
+        .stroke({ width: 1.8, color: outlineColor, alpha: 0.85 });
 
       // Ventral fin (bottom)
       bodyGfx
-        .poly([-4, 10, 4, 18, 12, 8])
-        .fill(finColor);
+        .moveTo(-6, 11)
+        .bezierCurveTo(-2, 21 + finWave * 0.4, 8, 20, 12, 10)
+        .closePath()
+        .fill({ color: finColor, alpha: 0.9 })
+        .stroke({ width: 1.5, color: outlineColor, alpha: 0.8 });
 
-      // Main fish body
+      // Plump cel-animated tropical fish body
       bodyGfx
         .moveTo(-22, 0)
-        .bezierCurveTo(-14, -15, 12, -15, 24, 0)
-        .bezierCurveTo(12, 15, -14, 15, -22, 0)
+        .bezierCurveTo(-15, -17, 13, -17, 25, 0)
+        .bezierCurveTo(13, 17, -15, 17, -22, 0)
         .closePath()
         .fill(bodyColor)
-        .stroke({ width: 2, color: 0xffffff, alpha: 0.75 });
+        .stroke({ width: 2.2, color: outlineColor, alpha: 0.9 });
 
-      // Decorative gill accent
+      // Soft sunlit belly highlight
       bodyGfx
-        .moveTo(-2, -10)
-        .quadraticCurveTo(8, 0, -2, 10)
-        .stroke({ width: 3, color: accentColor, cap: 'round' });
+        .ellipse(2, 6, 14, 6.5)
+        .fill({ color: bellyColor, alpha: 0.55 });
 
-      // Pectoral fin (fluttering)
-      const finFlap = Math.sin(phase * 3.5) * 3;
+      // Twin vibrant tropical stripes (Flounder-inspired)
       bodyGfx
-        .ellipse(2, 2 + finFlap * 0.5, 7, 4)
-        .fill(accentColor);
+        .moveTo(-9, -12)
+        .quadraticCurveTo(-2, 0, -9, 12)
+        .stroke({ width: 4, color: stripeColor, cap: 'round' });
+      bodyGfx
+        .moveTo(1, -13)
+        .quadraticCurveTo(8, 0, 1, 13)
+        .stroke({ width: 4, color: stripeColor, cap: 'round' });
 
-      // Cartoon eye
-      bodyGfx.circle(14, -4, 5.5).fill(0xffffff).stroke({ width: 1, color: 0x0c4a6e });
-      bodyGfx.circle(15.5, -4, 3.2).fill(0x0f172a);
-      bodyGfx.circle(14.5, -5.2, 1.3).fill(0xffffff);
+      // Top glossy cel sheen
+      bodyGfx
+        .ellipse(2, -9.5, 11, 2.8)
+        .fill({ color: 0xffffff, alpha: 0.42 });
+
+      // Fluttering pectoral fin
+      bodyGfx
+        .ellipse(1, 3 + finWave * 0.5, 8.5, 4.8)
+        .fill({ color: finColor, alpha: 0.92 })
+        .stroke({ width: 1.5, color: outlineColor, alpha: 0.75 });
+
+      // Rosy cheek blush & cheerful little smile
+      bodyGfx.ellipse(14.5, 4.5, 3.6, 2.2).fill({ color: 0xfb7185, alpha: 0.55 });
+      bodyGfx
+        .moveTo(19, 3)
+        .quadraticCurveTo(21.5, 5.2, 23.5, 2.5)
+        .stroke({ width: 1.5, color: outlineColor, cap: 'round' });
+
+      // Big expressive Disney cartoon eye with double sparkle highlight
+      bodyGfx.circle(14.5, -3.5, 6.2).fill(0xffffff).stroke({ width: 1.5, color: outlineColor });
+      bodyGfx.circle(16, -3.5, 3.6).fill(0x0f172a);
+      bodyGfx.circle(14.8, -5.0, 1.7).fill(0xffffff);
+      bodyGfx.circle(17.2, -2.0, 0.9).fill(0xffffff);
     }
 
     function updateTagBadge(tagBg: Graphics, tagText: Text): void {
       tagBg.clear();
       const textWidth = tagText.width;
-      const w = Math.max(52, textWidth + 18);
-      const h = 22;
+      const w = Math.max(54, textWidth + 20);
+      const h = 23;
       tagBg
         .roundRect(-w / 2, -h / 2, w, h, 999)
-        .fill({ color: 0x06243d, alpha: 0.88 })
-        .stroke({ width: 1.5, color: 0x7dd3fc, alpha: 0.75 });
+        .fill({ color: 0x074b74, alpha: 0.86 })
+        .stroke({ width: 1.8, color: 0xfef08a, alpha: 0.85 });
+    }
+
+    function layoutBackdropSprite(w: number, h: number): void {
+      if (!backdropSprite || !backdropTex) return;
+      const scale = Math.max(w / backdropTex.width, h / backdropTex.height);
+      backdropSprite.scale.set(scale);
+      // Anchor near bottom-center so the sunlit sandy seabed always frames the bottom cleanly
+      backdropSprite.anchor.set(0.5, 0.92);
+      backdropSprite.position.set(w * 0.5, h * 0.96);
     }
 
     function rebuildDecor(w: number, h: number): void {
@@ -422,126 +510,183 @@ export function AquariumCanvas({
       caustics.length = 0;
       seaweeds.forEach((s) => s.gfx.destroy());
       seaweeds.length = 0;
+      anemones.forEach((a) => a.gfx.destroy());
+      anemones.length = 0;
+      sparkles.forEach((sp) => sp.gfx.destroy());
+      sparkles.length = 0;
       decorLayer.removeChildren();
 
-      // Water backdrop gradient layers
+      // Vibrant tropical turquoise fallback gradient (visible while painted backdrop loads)
       const steps = 6;
-      const colors = [0x0ea5e9, 0x0284c7, 0x0369a1, 0x075985, 0x0c4a6e, 0x082f49];
+      const colors = [0x22d3ee, 0x06b6d4, 0x0284c7, 0x0369a1, 0x075985, 0x1e3a8a];
       for (let i = 0; i < steps; i++) {
         waterBackdropGfx
           .rect(0, (h * i) / steps, w, h / steps + 2)
-          .fill({ color: colors[i]!, alpha: 0.92 });
+          .fill({ color: colors[i]!, alpha: 1 });
       }
 
-      // Shimmering caustic light beams from surface
-      for (let i = 0; i < 4; i++) {
+      layoutBackdropSprite(w, h);
+
+      // Animated golden-aqua sunbeams (god rays) streaming from the sunlit surface
+      for (let i = 0; i < 5; i++) {
         const beam = new Graphics();
-        const bx = w * (0.12 + i * 0.24);
+        const bx = w * (0.1 + i * 0.2);
+        const topW = 44 + (i % 2) * 26;
+        const spread = 110 + (i % 3) * 35;
+        const tilt = (i - 2) * 36;
         beam
-          .poly([bx, 0, bx + 64, 0, bx + 150, h * 0.85, bx - 25, h * 0.85])
-          .fill({ color: 0xe0f2fe, alpha: 0.065 });
+          .poly([bx, 0, bx + topW, 0, bx + topW + spread + tilt, h * 0.88, bx - 30 + tilt, h * 0.88])
+          .fill({ color: i % 2 === 0 ? 0xfef9c3 : 0xa5f3fc, alpha: 0.085 });
         backdropLayer.addChild(beam);
         caustics.push(beam);
       }
 
-      // Sandy seabed
+      // Drifting magical underwater sparkles / plankton motes
+      const sparkleCount = Math.min(26, Math.max(14, Math.floor(w / 42)));
+      for (let i = 0; i < sparkleCount; i++) {
+        const g = new Graphics();
+        const r = 1.6 + Math.random() * 2.4;
+        const col = i % 3 === 0 ? 0xfef08a : i % 3 === 1 ? 0xa5f3fc : 0xfbcfe8;
+        g.circle(0, 0, r * 2.1).fill({ color: col, alpha: 0.25 });
+        g.circle(0, 0, r).fill({ color: 0xffffff, alpha: 0.9 });
+        const sx = Math.random() * w;
+        const sy = Math.random() * h * 0.85;
+        g.position.set(sx, sy);
+        backdropLayer.addChild(g);
+        sparkles.push({
+          gfx: g,
+          x: sx,
+          y: sy,
+          vx: (Math.random() - 0.5) * 10,
+          vy: -4 - Math.random() * 9,
+          phase: Math.random() * Math.PI * 2,
+          maxAlpha: 0.45 + Math.random() * 0.45,
+        });
+      }
+
       const sandY = h * 0.86;
-      waterBackdropGfx
-        .moveTo(0, sandY + 12)
-        .bezierCurveTo(w * 0.25, sandY - 14, w * 0.65, sandY + 16, w, sandY - 6)
-        .lineTo(w, h)
-        .lineTo(0, h)
-        .closePath()
-        .fill(0xd6b06b);
 
-      waterBackdropGfx
-        .moveTo(0, sandY + 26)
-        .bezierCurveTo(w * 0.35, sandY + 10, w * 0.72, sandY + 32, w, sandY + 18)
-        .lineTo(w, h)
-        .lineTo(0, h)
-        .closePath()
-        .fill(0xe4c588);
-
-      // Subtle pebbles
-      for (let i = 0; i < 7; i++) {
-        const px = w * (0.08 + i * 0.14);
-        const py = sandY + 24 + (i % 3) * 10;
-        waterBackdropGfx.ellipse(px, py, 10 + (i % 3) * 4, 5).fill({ color: 0xb08b4f, alpha: 0.55 });
-      }
-
-      // Coral clusters
-      for (const cx of [w * 0.14, w * 0.86]) {
-        const coral = new Graphics();
-        drawCoral(coral, Math.max(0.75, Math.min(1.15, w / 600)));
-        coral.position.set(cx, sandY + 18);
-        decorLayer.addChild(coral);
-      }
-
-      // Swaying Seaweeds (clickable)
-      const weedPositions = [0.06, 0.1, 0.28, 0.72, 0.91, 0.95];
-      for (let i = 0; i < weedPositions.length; i++) {
+      // Swaying Leafy Tropical Seaweeds (clickable, framing left/right flanks)
+      const weedConfigs = [
+        { xRatio: 0.04, hBase: 92, hue: 0x059669, hi: 0x34d399 },
+        { xRatio: 0.09, hBase: 74, hue: 0x10b981, hi: 0x6ee7b7 },
+        { xRatio: 0.25, hBase: 64, hue: 0x16a34a, hi: 0x86efac },
+        { xRatio: 0.75, hBase: 66, hue: 0x10b981, hi: 0x6ee7b7 },
+        { xRatio: 0.91, hBase: 78, hue: 0x16a34a, hi: 0x86efac },
+        { xRatio: 0.96, hBase: 96, hue: 0x059669, hi: 0x34d399 },
+      ];
+      for (let i = 0; i < weedConfigs.length; i++) {
+        const cfg = weedConfigs[i]!;
         const g = new Graphics();
         g.eventMode = 'static';
         g.cursor = 'pointer';
         const item: SeaweedItem = {
           gfx: g,
-          baseX: w * weedPositions[i]!,
-          baseY: sandY + 20,
-          height: (68 + (i % 3) * 28) * Math.max(0.75, Math.min(1.2, h / 650)),
-          hue: i % 2 === 0 ? 0x22c55e : 0x10b981,
-          phase: i * 1.1,
+          baseX: w * cfg.xRatio,
+          baseY: sandY + 24,
+          height: cfg.hBase * Math.max(0.72, Math.min(1.18, h / 650)),
+          hue: cfg.hue,
+          highlightHue: cfg.hi,
+          phase: i * 1.15,
           exciteTimer: 0,
         };
         g.on('pointertap', (e: FederatedPointerEvent) => {
           e.stopPropagation();
           item.exciteTimer = 1.4;
           soundEngine.playBubble(560);
-          for (let b = 0; b < 4; b++) {
-            spawnBubble(item.baseX + (Math.random() - 0.5) * 18, item.baseY - item.height * 0.6);
+          for (let b = 0; b < 5; b++) {
+            spawnBubble(
+              item.baseX + (Math.random() - 0.5) * 20,
+              item.baseY - item.height * 0.6,
+              4 + Math.random() * 3,
+              48,
+              0x6ee7b7,
+            );
           }
         });
         decorLayer.addChild(g);
         seaweeds.push(item);
       }
 
-      // Interactive Starfish
+      // Interactive Glowing Sea Anemones (繽紛搖曳海葵)
+      const anemoneConfigs = [
+        { xRatio: 0.14, baseColor: 0xf43f5e, tipColor: 0xfef08a, radius: 22 },
+        { xRatio: 0.86, baseColor: 0xa855f7, tipColor: 0x67e8f9, radius: 24 },
+      ];
+      for (let i = 0; i < anemoneConfigs.length; i++) {
+        const cfg = anemoneConfigs[i]!;
+        const g = new Graphics();
+        g.eventMode = 'static';
+        g.cursor = 'pointer';
+        const item: AnemoneItem = {
+          gfx: g,
+          baseX: w * cfg.xRatio,
+          baseY: sandY + 24,
+          radius: cfg.radius * Math.max(0.75, Math.min(1.15, w / 640)),
+          baseColor: cfg.baseColor,
+          tipColor: cfg.tipColor,
+          phase: i * 2.3,
+          exciteTimer: 0,
+        };
+        g.on('pointertap', (e: FederatedPointerEvent) => {
+          e.stopPropagation();
+          item.exciteTimer = 1.5;
+          soundEngine.playBubble(700);
+          for (let b = 0; b < 5; b++) {
+            spawnBubble(item.baseX + (Math.random() - 0.5) * 24, item.baseY - 22, 4.5, 52, cfg.tipColor);
+          }
+        });
+        decorLayer.addChild(g);
+        anemones.push(item);
+      }
+
+      // Interactive Vibrant Starfish
       const star = new Graphics();
-      drawStarfish(star, 22, 0xf97316);
-      star.position.set(w * 0.38, sandY + 30);
+      drawStarfish(star, 23, 0xfb7185);
+      star.position.set(w * 0.36, sandY + 30);
       star.eventMode = 'static';
       star.cursor = 'pointer';
       star.on('pointertap', (e: FederatedPointerEvent) => {
         e.stopPropagation();
         starfishSpin = Math.PI * 2;
         soundEngine.playBubble(660);
-        spawnBubble(star.x, star.y - 14, 6);
+        spawnBubble(star.x, star.y - 14, 6, 48, 0xfef08a);
       });
       decorLayer.addChild(star);
       starfishGfx = star;
 
-      // Interactive Clamshell with Pearl
+      // Interactive Iridescent Clamshell with Glowing Pearl
       const shell = new Container();
-      shell.position.set(w * 0.64, sandY + 28);
+      shell.position.set(w * 0.65, sandY + 28);
       shell.eventMode = 'static';
       shell.cursor = 'pointer';
       const baseShell = new Graphics();
-      baseShell.ellipse(0, 4, 24, 10).fill(0xfde68a).stroke({ width: 2, color: 0xb45309, alpha: 0.5 });
+      baseShell.ellipse(0, 5, 25, 10).fill(0xf9a8d4).stroke({ width: 2, color: 0x9d174d, alpha: 0.7 });
       const pearl = new Graphics();
-      pearl.circle(0, -3, 6).fill(0xf8fafc).stroke({ width: 1.5, color: 0xbae6fd });
+      pearl.circle(0, -4, 11).fill({ color: 0xfef08a, alpha: 0.35 });
+      pearl.circle(0, -4, 6.5).fill(0xffffff).stroke({ width: 1.5, color: 0xfde68a });
+      pearl.circle(-2, -6, 2).fill(0xffffff);
       pearl.visible = false;
       const topShell = new Graphics();
       topShell
-        .arc(0, 2, 22, Math.PI, 0)
+        .arc(0, 3, 23, Math.PI, 0)
         .closePath()
-        .fill(0xfbbf24)
-        .stroke({ width: 2, color: 0xb45309, alpha: 0.6 });
+        .fill(0xe879f9)
+        .stroke({ width: 2, color: 0x86198f, alpha: 0.75 });
+      // Scallop ridge lines
+      for (const angle of [-2.4, -1.9, -1.25, -0.75]) {
+        topShell
+          .moveTo(0, 3)
+          .lineTo(Math.cos(angle) * 21, 3 + Math.sin(angle) * 21)
+          .stroke({ width: 1.4, color: 0xfdf4ff, alpha: 0.55 });
+      }
       shell.addChild(baseShell, pearl, topShell);
       shell.on('pointertap', (e: FederatedPointerEvent) => {
         e.stopPropagation();
-        shellOpenTimer = 2.0;
+        shellOpenTimer = 2.2;
         soundEngine.playBubble(780);
-        for (let b = 0; b < 5; b++) {
-          spawnBubble(shell.x + (Math.random() - 0.5) * 16, shell.y - 12, 4 + b);
+        for (let b = 0; b < 6; b++) {
+          spawnBubble(shell.x + (Math.random() - 0.5) * 18, shell.y - 14, 4 + b * 0.8, 52, 0xfef08a);
         }
       });
       decorLayer.addChild(shell);
@@ -907,6 +1052,22 @@ export function AquariumCanvas({
         setupFeatureFish(sim.width, sim.height);
         syncVisualsWithStore();
 
+        // Load vibrant Disney watercolor undersea backdrop asynchronously
+        void loadHtmlImage('./bg/undersea-backdrop.jpg')
+          .then((img) => {
+            if (destroyed) return;
+            const tex = Texture.from(img);
+            backdropTex = tex;
+            const sprite = new Sprite(tex);
+            backdropSprite = sprite;
+            // Insert right above fallback gradient and underneath animated god rays & sparkles
+            backdropLayer.addChildAt(sprite, 1);
+            layoutBackdropSprite(sim.width, sim.height);
+          })
+          .catch(() => {
+            // Keep vibrant tropical fallback gradient if offline/missing
+          });
+
         resizeObserver = new ResizeObserver(() => {
           if (destroyed) return;
           app.resize();
@@ -925,36 +1086,104 @@ export function AquariumCanvas({
 
           const events = stepAquariumSimulation(sim, dt);
           for (const pos of events.eatenPositions) {
-            spawnBubble(pos.x, pos.y, 5, 55);
+            spawnBubble(pos.x, pos.y, 5, 55, 0xfef08a);
             soundEngine.playBubble(690);
           }
 
-          // Animate caustics
+          // Animate sunlit god rays
           for (let i = 0; i < caustics.length; i++) {
             const beam = caustics[i]!;
-            beam.alpha = 0.6 + 0.4 * Math.sin(elapsed * 0.9 + i * 1.4);
+            beam.alpha = 0.55 + 0.45 * Math.sin(elapsed * 0.85 + i * 1.35);
+            beam.x = Math.sin(elapsed * 0.35 + i * 1.1) * 14;
           }
 
-          // Animate seaweeds
+          // Animate drifting magical underwater sparkles
+          for (const sp of sparkles) {
+            sp.x += (sp.vx + Math.sin(elapsed * 1.2 + sp.phase) * 8) * dt;
+            sp.y += sp.vy * dt;
+            if (sp.y < -10) {
+              sp.y = sim.height * 0.86;
+              sp.x = Math.random() * sim.width;
+            }
+            if (sp.x < -10) sp.x = sim.width + 10;
+            if (sp.x > sim.width + 10) sp.x = -10;
+            sp.gfx.position.set(sp.x, sp.y);
+            const twinkle = 0.5 + 0.5 * Math.sin(elapsed * 3.2 + sp.phase);
+            sp.gfx.alpha = sp.maxAlpha * twinkle;
+            const s = 0.75 + 0.45 * twinkle;
+            sp.gfx.scale.set(s);
+          }
+
+          // Animate lush leafy tropical seaweeds
           for (const sw of seaweeds) {
             sw.exciteTimer = Math.max(0, sw.exciteTimer - dt);
-            const speed = sw.exciteTimer > 0 ? 5.5 : 1.7;
+            const speed = sw.exciteTimer > 0 ? 5.8 : 1.65;
             const amp = sw.exciteTimer > 0 ? 22 : 11;
             const g = sw.gfx;
             g.clear();
             const segs = 6;
             const segH = sw.height / segs;
-            let px = sw.baseX;
-            let py = sw.baseY;
-            g.moveTo(px, py);
+            const pts: Array<{ x: number; y: number }> = [{ x: sw.baseX, y: sw.baseY }];
             for (let s = 1; s <= segs; s++) {
               const t = s / segs;
               const sway = Math.sin(elapsed * speed + sw.phase + t * 2.2) * amp * t;
-              px = sw.baseX + sway;
-              py = sw.baseY - s * segH;
-              g.lineTo(px, py);
+              pts.push({ x: sw.baseX + sway, y: sw.baseY - s * segH });
             }
-            g.stroke({ width: 11, color: sw.hue, cap: 'round', join: 'round' });
+            // Cel outline + rich emerald stem
+            g.moveTo(pts[0]!.x, pts[0]!.y);
+            for (let s = 1; s <= segs; s++) g.lineTo(pts[s]!.x, pts[s]!.y);
+            g.stroke({ width: 9.5, color: 0x064e3b, alpha: 0.7, cap: 'round', join: 'round' });
+
+            g.moveTo(pts[0]!.x, pts[0]!.y);
+            for (let s = 1; s <= segs; s++) g.lineTo(pts[s]!.x, pts[s]!.y);
+            g.stroke({ width: 6.5, color: sw.hue, cap: 'round', join: 'round' });
+
+            // Alternating translucent tropical kelp leaf blades
+            for (let s = 1; s <= segs; s++) {
+              const pt = pts[s]!;
+              const side = s % 2 === 0 ? 1 : -1;
+              const leafLen = (15 - s * 1.1) * (sw.height / 80);
+              const leafSway = Math.sin(elapsed * speed + sw.phase + s) * 3;
+              const tipX = pt.x + side * leafLen;
+              const tipY = pt.y - 6 + leafSway;
+              g.moveTo(pt.x, pt.y)
+                .quadraticCurveTo(pt.x + side * leafLen * 0.55, pt.y - 10, tipX, tipY)
+                .quadraticCurveTo(pt.x + side * leafLen * 0.45, pt.y + 3, pt.x, pt.y)
+                .closePath()
+                .fill({ color: s % 2 === 0 ? sw.highlightHue : sw.hue, alpha: 0.9 })
+                .stroke({ width: 1.2, color: 0x064e3b, alpha: 0.65 });
+            }
+          }
+
+          // Animate glowing swaying sea anemones
+          for (const an of anemones) {
+            an.exciteTimer = Math.max(0, an.exciteTimer - dt);
+            const speed = an.exciteTimer > 0 ? 6.5 : 2.1;
+            const g = an.gfx;
+            g.clear();
+            // Soft cushion base
+            g.ellipse(an.baseX, an.baseY, an.radius * 0.9, an.radius * 0.36)
+              .fill(an.baseColor)
+              .stroke({ width: 1.8, color: 0x4c1d95, alpha: 0.7 });
+            // 9 undulating tentacles with glowing tips
+            const count = 9;
+            for (let t = 0; t < count; t++) {
+              const frac = count > 1 ? t / (count - 1) : 0.5;
+              const spread = (frac - 0.5) * 2; // -1..1
+              const bx = an.baseX + spread * an.radius * 0.65;
+              const by = an.baseY - 2;
+              const len = an.radius * (1.05 + 0.35 * (1 - Math.abs(spread)));
+              const sway = Math.sin(elapsed * speed + an.phase + t * 0.7) * (an.exciteTimer > 0 ? 11 : 5.5);
+              const tx = bx + spread * an.radius * 0.55 + sway;
+              const ty = by - len;
+              const cx = (bx + tx) * 0.5 + sway * 0.5;
+              const cy = (by + ty) * 0.5;
+              g.moveTo(bx, by)
+                .quadraticCurveTo(cx, cy, tx, ty)
+                .stroke({ width: 5, color: an.baseColor, cap: 'round' });
+              g.circle(tx, ty, 3.6).fill(an.tipColor);
+              g.circle(tx, ty, 6.2).fill({ color: an.tipColor, alpha: 0.25 });
+            }
           }
 
           // Animate starfish & clamshell
@@ -1169,6 +1398,10 @@ export function AquariumCanvas({
       syncTriggerRef.current = null;
       updateCollectionTagRef.current = null;
       resizeObserver?.disconnect();
+      if (backdropTex) {
+        backdropTex.destroy(true);
+        backdropTex = null;
+      }
       for (const tex of textureCache.values()) {
         tex.destroy(true);
       }
