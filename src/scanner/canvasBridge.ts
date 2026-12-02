@@ -192,6 +192,137 @@ export async function renderPrintableSheetCanvas(speciesId: SpeciesId): Promise<
 }
 
 /**
+ * Renders an eco-friendly 4-up A4 printable Coloring Sheet (1240 x 1754)
+ * placing up to 4 independent scannable species frames in a clean 2x2 grid
+ * with subtle dashed cutting guides.
+ */
+export async function renderQuadA4SheetCanvas(
+  speciesIds: readonly SpeciesId[],
+  pageTitle?: string,
+): Promise<HTMLCanvasElement> {
+  const targets = speciesIds.slice(0, 4);
+  const specs = targets.map((id) => getSpeciesSpec(id));
+  const outlineImgs = await Promise.all(specs.map((sp) => loadHtmlImage(sp.outlineUrl)));
+
+  const { width, height, quadGrid } = SHEET_LAYOUT.printPage;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('2D canvas context unavailable');
+  }
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+
+  // Eco-friendly A4 header
+  const namesSummary = specs.map((s) => s.name).join('・');
+  ctx.fillStyle = '#0c4a6e';
+  ctx.font = 'bold 40px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    pageTitle ? `塗鴉水族箱 環保專用圖紙 — ${pageTitle}` : `塗鴉水族箱 環保四合一圖紙（${namesSummary}）`,
+    width / 2,
+    66,
+  );
+
+  ctx.fillStyle = '#475569';
+  ctx.font = '22px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  ctx.fillText('一張 A4 印 4 隻更環保！四角黑色「回」字框與條碼請留白，畫完靠近單格或沿虛線剪開掃描即可。', width / 2, 108);
+
+  const cellW = (width - quadGrid.marginX * 2 - quadGrid.gapX) / quadGrid.cols;
+  const cellH =
+    (height - quadGrid.headerHeight - quadGrid.footerHeight - quadGrid.gapY) / quadGrid.rows;
+  const frameSize = Math.min(quadGrid.scanFrameSize, cellW - 12, cellH - quadGrid.labelHeight - 16);
+  const s = frameSize / SHEET_LAYOUT.canonicalSize;
+
+  // Dashed scissor cutting guides between the 4 quadrants
+  ctx.save();
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([12, 10]);
+  const midX = width / 2;
+  const midY = quadGrid.headerHeight + cellH + quadGrid.gapY / 2;
+  ctx.beginPath();
+  ctx.moveTo(midX, quadGrid.headerHeight - 8);
+  ctx.lineTo(midX, height - quadGrid.footerHeight + 8);
+  ctx.moveTo(quadGrid.marginX - 8, midY);
+  ctx.lineTo(width - quadGrid.marginX + 8, midY);
+  ctx.stroke();
+  ctx.restore();
+
+  for (let idx = 0; idx < specs.length; idx++) {
+    const sp = specs[idx]!;
+    const outlineImg = outlineImgs[idx]!;
+    const col = idx % quadGrid.cols;
+    const row = Math.floor(idx / quadGrid.cols);
+
+    const cellX = quadGrid.marginX + col * (cellW + quadGrid.gapX);
+    const cellY = quadGrid.headerHeight + row * (cellH + quadGrid.gapY);
+    const frameX = cellX + (cellW - frameSize) / 2;
+    const frameY = cellY + quadGrid.labelHeight + (cellH - quadGrid.labelHeight - frameSize) / 2;
+
+    // Species title above each scan box
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 32px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(sp.name, cellX + cellW / 2, cellY + 34);
+
+    // Subtle card border around individual scan box
+    ctx.save();
+    ctx.strokeStyle = '#e2e8f0';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(frameX - 6, frameY - 6, frameSize + 12, frameSize + 12);
+    ctx.restore();
+
+    // Canonical scan region scaled cleanly into frameSize
+    ctx.save();
+    ctx.translate(frameX, frameY);
+
+    for (const marker of Object.values(SHEET_LAYOUT.markers)) {
+      drawMarkerOnCtx(ctx, marker.x * s, marker.y * s, SHEET_LAYOUT.markerSize * s);
+    }
+
+    const bits: readonly number[] = [
+      ...SHEET_LAYOUT.barcode.startSync,
+      ...sp.barcodeBits,
+      ...SHEET_LAYOUT.barcode.endSync,
+    ];
+    const bitCellW = (SHEET_LAYOUT.barcode.width * s) / SHEET_LAYOUT.barcode.cellCount;
+    ctx.fillStyle = '#0f1216';
+    for (let i = 0; i < bits.length; i++) {
+      if (bits[i] === 1) {
+        ctx.fillRect(
+          SHEET_LAYOUT.barcode.x * s + i * bitCellW + 1.5,
+          SHEET_LAYOUT.barcode.y * s,
+          bitCellW - 3,
+          SHEET_LAYOUT.barcode.height * s,
+        );
+      }
+    }
+
+    ctx.drawImage(
+      outlineImg,
+      SHEET_LAYOUT.templateBox.x * s,
+      SHEET_LAYOUT.templateBox.y * s,
+      SHEET_LAYOUT.templateBox.size * s,
+      SHEET_LAYOUT.templateBox.size * s,
+    );
+
+    ctx.restore();
+  }
+
+  // Footer note
+  ctx.fillStyle = '#64748b';
+  ctx.font = '22px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('🌿 環保 4 合 1 圖紙 · 畫完打開「塗鴉水族箱」點擊相機魚掃描單一動物方框即可！', width / 2, height - 34);
+
+  return canvas;
+}
+
+/**
  * Renders a shareable PNG souvenir postcard for a Marine Creature in the Collection.
  */
 export async function renderSouvenirCardDataUrl(creature: MarineCreature): Promise<string> {

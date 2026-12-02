@@ -23,7 +23,8 @@ export const SHEET_LAYOUT = {
     y: 20,
     width: 320,
     height: 28,
-    cellCount: 10, // [1, 0, ...6 species bits..., 1, 1]
+    cellCount: 11, // [1, 0, ...7 species bits (Hamming [7,4])..., 1, 1]
+    dataBitCount: 7,
     startSync: [1, 0] as const,
     endSync: [1, 1] as const,
   },
@@ -32,12 +33,23 @@ export const SHEET_LAYOUT = {
     y: 92,
     size: 384,
   },
-  /** Printable A4 sheet dimensions at ~150 DPI */
+  /** Printable A4 sheet dimensions at ~150 DPI (eco 2x2 quad layout: 4 creatures per A4) */
   printPage: {
     width: 1240,
     height: 1754,
     scanFrameX: 90,
     scanFrameY: 360,
     scanFrameSize: 1060,
+    quadGrid: {
+      cols: 2,
+      rows: 2,
+      marginX: 48,
+      headerHeight: 138,
+      footerHeight: 82,
+      gapX: 36,
+      gapY: 42,
+      labelHeight: 50,
+      scanFrameSize: 540,
+    },
   },
 } as const;

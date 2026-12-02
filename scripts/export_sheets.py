@@ -44,45 +44,95 @@ def main() -> None:
     data = load_spec_from_ts(root)
     layout = data["layout"]
     pp = layout["printPage"]
+    qg = pp["quadGrid"]
     w, h = pp["width"], pp["height"]
-    fx, fy, fsize = pp["scanFrameX"], pp["scanFrameY"], pp["scanFrameSize"]
-    scale = fsize / layout["canonicalSize"]
 
     out_dir = root / "public" / "sheets"
     out_dir.mkdir(parents=True, exist_ok=True)
-    title_font = get_font(54)
-    sub_font = get_font(30)
-    foot_font = get_font(26)
+    # Remove legacy single-creature sheets
+    for old in out_dir.glob("sheet-*.png"):
+        old.unlink()
 
-    for sp in data["species"]:
+    title_font = get_font(40)
+    sub_font = get_font(22)
+    label_font = get_font(32)
+    foot_font = get_font(22)
+
+    species = data["species"]
+    page_titles = [
+        "第 1 張 A4 · 經典海洋好友",
+        "第 2 張 A4 · 珊瑚礁大明星",
+        "第 3 張 A4 · 海底奇遇記",
+        "第 4 張 A4 · 童話夢幻海洋",
+    ]
+
+    cell_w = (w - qg["marginX"] * 2 - qg["gapX"]) / qg["cols"]
+    cell_h = (h - qg["headerHeight"] - qg["footerHeight"] - qg["gapY"]) / qg["rows"]
+    frame_size = min(qg["scanFrameSize"], cell_w - 12, cell_h - qg["labelHeight"] - 16)
+    scale = frame_size / layout["canonicalSize"]
+
+    for page_idx in range(0, len(species), 4):
+        group = species[page_idx : page_idx + 4]
+        pnum = page_idx // 4 + 1
+        ptitle = page_titles[pnum - 1] if pnum - 1 < len(page_titles) else f"第 {pnum} 張 A4"
+
         page = Image.new("RGBA", (w, h), (255, 255, 255, 255))
         draw = ImageDraw.Draw(page)
-        draw.text((w / 2, 130), f"塗鴉水族箱 專用圖紙 — {sp['name']}", fill=(12, 74, 110, 255), font=title_font, anchor="mm")
-        draw.text((w / 2, 215), "請在線稿裡塗上喜歡的顏色，四個黑色「回」字框與條碼請留白喔！", fill=(71, 85, 105, 255), font=sub_font, anchor="mm")
+        draw.text((w / 2, 54), f"塗鴉水族箱 環保專用圖紙 — {ptitle}", fill=(12, 74, 110, 255), font=title_font, anchor="mm")
+        draw.text(
+            (w / 2, 102),
+            "一張 A4 印 4 隻更環保！四角黑色「回」字框與條碼請留白，畫完靠近單格或沿虛線剪開掃描即可。",
+            fill=(71, 85, 105, 255),
+            font=sub_font,
+            anchor="mm",
+        )
 
-        draw.rectangle([fx - 14, fy - 14, fx + fsize + 14, fy + fsize + 14], outline=(203, 213, 225, 255), width=3)
+        # Dashed cutting guides
+        mid_x = w / 2
+        mid_y = qg["headerHeight"] + cell_h + qg["gapY"] / 2
+        for y in range(int(qg["headerHeight"]) - 8, int(h - qg["footerHeight"]) + 8, 22):
+            draw.line([(mid_x, y), (mid_x, min(y + 12, h - qg["footerHeight"] + 8))], fill=(203, 213, 225, 255), width=2)
+        for x in range(int(qg["marginX"]) - 8, int(w - qg["marginX"]) + 8, 22):
+            draw.line([(x, mid_y), (min(x + 12, w - qg["marginX"] + 8), mid_y)], fill=(203, 213, 225, 255), width=2)
 
-        for key in ("tl", "tr", "br", "bl"):
-            m = layout["markers"][key]
-            draw_marker(draw, fx + m["x"] * scale, fy + m["y"] * scale, layout["markerSize"] * scale, layout["markerModuleRatio"])
+        for idx, sp in enumerate(group):
+            col = idx % qg["cols"]
+            row = idx // qg["cols"]
+            cell_x = qg["marginX"] + col * (cell_w + qg["gapX"])
+            cell_y = qg["headerHeight"] + row * (cell_h + qg["gapY"])
+            fx = cell_x + (cell_w - frame_size) / 2
+            fy = cell_y + qg["labelHeight"] + (cell_h - qg["labelHeight"] - frame_size) / 2
 
-        bc = layout["barcode"]
-        bits = list(bc["startSync"]) + list(sp["barcodeBits"]) + list(bc["endSync"])
-        cell_w = (bc["width"] * scale) / bc["cellCount"]
-        for i, bit in enumerate(bits):
-            if bit == 1:
-                x0 = fx + bc["x"] * scale + i * cell_w + 2
-                y0 = fy + bc["y"] * scale
-                draw.rectangle([x0, y0, x0 + cell_w - 4, y0 + bc["height"] * scale], fill=(15, 18, 22, 255))
+            draw.text((cell_x + cell_w / 2, cell_y + 26), sp["name"], fill=(15, 23, 42, 255), font=label_font, anchor="mm")
+            draw.rectangle([fx - 6, fy - 6, fx + frame_size + 6, fy + frame_size + 6], outline=(226, 232, 240, 255), width=2)
 
-        outline = Image.open(root / "public" / "templates" / f"{sp['id']}-outline.png").convert("RGBA")
-        tb = layout["templateBox"]
-        target_sz = int(round(tb["size"] * scale))
-        resized = outline.resize((target_sz, target_sz), Image.Resampling.LANCZOS)
-        page.paste(resized, (int(round(fx + tb["x"] * scale)), int(round(fy + tb["y"] * scale))), resized)
+            for key in ("tl", "tr", "br", "bl"):
+                m = layout["markers"][key]
+                draw_marker(draw, fx + m["x"] * scale, fy + m["y"] * scale, layout["markerSize"] * scale, layout["markerModuleRatio"])
 
-        draw.text((w / 2, 1550), "畫完後打開手機「塗鴉水族箱」點選「掃描塗鴉」，讓牠游進你的水族箱吧！", fill=(100, 116, 139, 255), font=foot_font, anchor="mm")
-        out_path = out_dir / f"sheet-{sp['id']}.png"
+            bc = layout["barcode"]
+            bits = list(bc["startSync"]) + list(sp["barcodeBits"]) + list(bc["endSync"])
+            bit_cell_w = (bc["width"] * scale) / bc["cellCount"]
+            for i, bit in enumerate(bits):
+                if bit == 1:
+                    x0 = fx + bc["x"] * scale + i * bit_cell_w + 1.5
+                    y0 = fy + bc["y"] * scale
+                    draw.rectangle([x0, y0, x0 + bit_cell_w - 3, y0 + bc["height"] * scale], fill=(15, 18, 22, 255))
+
+            outline = Image.open(root / "public" / "templates" / f"{sp['id']}-outline.png").convert("RGBA")
+            tb = layout["templateBox"]
+            target_sz = int(round(tb["size"] * scale))
+            resized = outline.resize((target_sz, target_sz), Image.Resampling.LANCZOS)
+            page.paste(resized, (int(round(fx + tb["x"] * scale)), int(round(fy + tb["y"] * scale))), resized)
+
+        draw.text(
+            (w / 2, h - 38),
+            "環保 4 合 1 圖紙 · 畫完打開「塗鴉水族箱」點擊相機魚掃描單一動物方框即可！",
+            fill=(100, 116, 139, 255),
+            font=foot_font,
+            anchor="mm",
+        )
+        out_path = out_dir / f"sheet-a4-{pnum}.png"
         page.convert("RGB").save(out_path)
         print(f"Exported {out_path}")
 

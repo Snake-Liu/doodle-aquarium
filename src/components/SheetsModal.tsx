@@ -1,35 +1,64 @@
 import { useState } from 'react';
-import { SPECIES_LIST, type SpeciesId } from '../domain/species';
-import { renderPrintableSheetCanvas } from '../scanner/canvasBridge';
+import { getSpeciesSpec, SPECIES_LIST, type SpeciesId } from '../domain/species';
+import { renderQuadA4SheetCanvas } from '../scanner/canvasBridge';
 
 interface SheetsModalProps {
   readonly onClose: () => void;
 }
 
+interface A4SheetGroup {
+  readonly id: string;
+  readonly title: string;
+  readonly speciesIds: readonly SpeciesId[];
+}
+
+const A4_SHEET_GROUPS: readonly A4SheetGroup[] = [
+  {
+    id: 'page-1',
+    title: '第 1 張 A4 · 經典海洋好友',
+    speciesIds: ['dolphin', 'jellyfish', 'squid', 'turtle'],
+  },
+  {
+    id: 'page-2',
+    title: '第 2 張 A4 · 珊瑚礁大明星',
+    speciesIds: ['crab', 'clownfish', 'whale', 'shark'],
+  },
+  {
+    id: 'page-3',
+    title: '第 3 張 A4 · 海底奇遇記',
+    speciesIds: ['octopus', 'seahorse', 'manta', 'pufferfish'],
+  },
+  {
+    id: 'page-4',
+    title: '第 4 張 A4 · 童話夢幻海洋',
+    speciesIds: ['angelfish', 'mermaid', 'narwhal', 'seadragon'],
+  },
+];
+
 export function SheetsModal({ onClose }: SheetsModalProps) {
-  const [busyId, setBusyId] = useState<SpeciesId | 'all' | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
   const [printDataUrls, setPrintDataUrls] = useState<readonly string[] | null>(null);
 
-  const handleDownloadOne = async (speciesId: SpeciesId, name: string) => {
-    setBusyId(speciesId);
+  const handleDownloadGroup = async (group: A4SheetGroup) => {
+    setBusyKey(group.id);
     try {
-      const canvas = await renderPrintableSheetCanvas(speciesId);
+      const canvas = await renderQuadA4SheetCanvas(group.speciesIds, group.title);
       const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
       a.href = url;
-      a.download = `塗鴉水族箱-專用圖紙-${name}.png`;
+      a.download = `塗鴉水族箱-環保A4圖紙-${group.id}.png`;
       a.click();
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
     }
   };
 
-  const handlePrintOneOrAll = async (targets: readonly SpeciesId[]) => {
-    setBusyId(targets.length > 1 ? 'all' : targets[0]!);
+  const handlePrintGroups = async (groups: readonly A4SheetGroup[]) => {
+    setBusyKey(groups.length > 1 ? 'all' : groups[0]!.id);
     try {
       const urls: string[] = [];
-      for (const id of targets) {
-        const canvas = await renderPrintableSheetCanvas(id);
+      for (const group of groups) {
+        const canvas = await renderQuadA4SheetCanvas(group.speciesIds, group.title);
         urls.push(canvas.toDataURL('image/png'));
       }
       setPrintDataUrls(urls);
@@ -38,16 +67,16 @@ export function SheetsModal({ onClose }: SheetsModalProps) {
         window.print();
       }, 250);
     } finally {
-      setBusyId(null);
+      setBusyKey(null);
     }
   };
 
   return (
     <>
       <div className="modal-backdrop no-print" role="dialog" aria-modal="true" aria-label="下載專用圖紙">
-        <div className="modal-card" style={{ maxWidth: 660 }}>
+        <div className="modal-card" style={{ maxWidth: 720 }}>
           <div className="modal-header">
-            <h2>🖨️ 列印／下載專用圖紙</h2>
+            <h2>🖨️ 環保 4 合 1 專用圖紙（共 {SPECIES_LIST.length} 種）</h2>
             <button type="button" className="btn" onClick={onClose}>
               關閉
             </button>
@@ -58,80 +87,101 @@ export function SheetsModal({ onClose }: SheetsModalProps) {
               style={{
                 padding: 12,
                 borderRadius: 12,
-                background: 'rgba(14, 165, 233, 0.16)',
-                color: '#e0f2fe',
+                background: 'rgba(16, 185, 129, 0.16)',
+                border: '1px solid rgba(52, 211, 153, 0.3)',
+                color: '#ecfdf5',
                 fontSize: 13,
                 lineHeight: 1.55,
               }}
             >
-              每張圖紙皆附帶四角「回」字定位框與上方物種條碼，印在 A4 白紙上讓小朋友用蠟筆或彩色筆著色即可掃描！（建議：勿塗蓋四角黑框與上方條碼）
+              🌿 <strong>環保省紙設計</strong>：每張 A4 一次印 <strong>4 隻動物</strong>，16 種海洋與童話生物只需 4 張 A4！每格皆有獨立四角「回」字定位框與條碼，畫完後靠近單格或沿虛線剪開即可掃描。
             </div>
 
             <button
               type="button"
               className="btn primary"
-              disabled={busyId !== null}
-              onClick={() => void handlePrintOneOrAll(SPECIES_LIST.map((s) => s.id))}
+              disabled={busyKey !== null}
+              onClick={() => void handlePrintGroups(A4_SHEET_GROUPS)}
             >
-              {busyId === 'all' ? '正在產生 6 張合輯…' : '📄 一次列印／匯出全部 6 張圖紙（A4 PDF）'}
+              {busyKey === 'all'
+                ? '正在產生 4 張環保 A4 圖紙…'
+                : '🌿 一次列印／匯出全部 4 張 A4 圖紙（共 16 種生物）'}
             </button>
 
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(175px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
                 gap: 12,
               }}
             >
-              {SPECIES_LIST.map((sp) => (
+              {A4_SHEET_GROUPS.map((group) => (
                 <div
-                  key={sp.id}
+                  key={group.id}
                   style={{
                     borderRadius: 14,
                     background: 'rgba(6, 36, 61, 0.85)',
-                    border: '1px solid rgba(186, 230, 253, 0.2)',
-                    padding: 10,
+                    border: '1px solid rgba(186, 230, 253, 0.25)',
+                    padding: 12,
                     display: 'flex',
                     flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 8,
+                    gap: 10,
                   }}
                 >
+                  <strong style={{ fontSize: 14, color: '#fef08a' }}>{group.title}</strong>
                   <div
                     style={{
-                      width: '100%',
-                      height: 110,
-                      borderRadius: 10,
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: 8,
                       background: '#ffffff',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
+                      borderRadius: 10,
                       padding: 8,
                     }}
                   >
-                    <img
-                      src={sp.outlineUrl}
-                      alt={sp.name}
-                      style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
-                    />
+                    {group.speciesIds.map((id) => {
+                      const sp = getSpeciesSpec(id);
+                      return (
+                        <div
+                          key={id}
+                          style={{
+                            border: '1px dashed #cbd5e1',
+                            borderRadius: 6,
+                            padding: 4,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            gap: 2,
+                          }}
+                        >
+                          <img
+                            src={sp.outlineUrl}
+                            alt={sp.name}
+                            style={{ width: '100%', height: 64, objectFit: 'contain' }}
+                          />
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#0f172a' }}>
+                            {sp.name}
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <strong style={{ fontSize: 15 }}>{sp.name}</strong>
                   <div style={{ display: 'flex', gap: 6, width: '100%' }}>
                     <button
                       type="button"
                       className="btn primary"
-                      style={{ flex: 1, padding: '6px 8px', fontSize: 12 }}
-                      disabled={busyId !== null}
-                      onClick={() => void handleDownloadOne(sp.id, sp.name)}
+                      style={{ flex: 1, padding: '7px 10px', fontSize: 12 }}
+                      disabled={busyKey !== null}
+                      onClick={() => void handleDownloadGroup(group)}
                     >
-                      {busyId === sp.id ? '處理中…' : '下載圖紙'}
+                      {busyKey === group.id ? '處理中…' : '下載此張 A4'}
                     </button>
                     <button
                       type="button"
                       className="btn"
-                      style={{ padding: '6px 8px', fontSize: 12 }}
-                      disabled={busyId !== null}
-                      onClick={() => void handlePrintOneOrAll([sp.id])}
+                      style={{ padding: '7px 12px', fontSize: 12 }}
+                      disabled={busyKey !== null}
+                      onClick={() => void handlePrintGroups([group])}
                     >
                       列印
                     </button>
@@ -166,7 +216,7 @@ export function SheetsModal({ onClose }: SheetsModalProps) {
               alignItems: 'center',
             }}
           >
-            <span>列印預覽（若未自動跳出列印視窗，請點右側按鈕）</span>
+            <span>列印預覽（共 {printDataUrls.length} 張 A4，每張 4 隻生物）</span>
             <div style={{ display: 'flex', gap: 8 }}>
               <button type="button" className="btn primary" onClick={() => window.print()}>
                 列印 / 存成 PDF
@@ -187,7 +237,7 @@ export function SheetsModal({ onClose }: SheetsModalProps) {
                 padding: '10px 0',
               }}
             >
-              <img src={url} alt={`圖紙 ${idx + 1}`} style={{ maxWidth: '100%', height: 'auto' }} />
+              <img src={url} alt={`環保 A4 圖紙 ${idx + 1}`} style={{ maxWidth: '100%', height: 'auto' }} />
             </div>
           ))}
         </div>

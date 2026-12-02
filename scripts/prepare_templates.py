@@ -5,12 +5,22 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 SPECIES_MAP = [
-    ("1.png", "dolphin", "海豚"),
+    ("assets/species_src/dolphin.jpg", "dolphin", "海豚"),
     ("2.png", "jellyfish", "水母"),
     ("3.png", "squid", "烏賊"),
     ("4.png", "turtle", "海龜"),
     ("5.png", "crab", "螃蟹"),
     ("6.png", "clownfish", "小丑魚"),
+    ("assets/species_src/whale.jpg", "whale", "藍鯨"),
+    ("assets/species_src/shark.jpg", "shark", "小鯊魚"),
+    ("assets/species_src/octopus.jpg", "octopus", "章魚"),
+    ("assets/species_src/seahorse.jpg", "seahorse", "海馬"),
+    ("assets/species_src/manta.jpg", "manta", "鬼蝠魟"),
+    ("assets/species_src/pufferfish.jpg", "pufferfish", "河豚"),
+    ("assets/species_src/angelfish.jpg", "angelfish", "神仙魚"),
+    ("assets/species_src/mermaid.jpg", "mermaid", "美人魚"),
+    ("assets/species_src/narwhal.jpg", "narwhal", "獨角鯨"),
+    ("assets/species_src/seadragon.jpg", "seadragon", "海龍"),
 ]
 
 CANONICAL_SIZE = 384

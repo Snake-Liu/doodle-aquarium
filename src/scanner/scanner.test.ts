@@ -63,7 +63,7 @@ describe('Coloring sheet creation & scanning seam', () => {
     expect(result.texture.data[3]).toBe(0);
   });
 
-  it('distinguishes all 6 species, keeps interior paper-white opaque, and preserves crab open-stroke legs', () => {
+  it('distinguishes all 16 species, keeps interior paper-white opaque, and preserves crab open-stroke legs', () => {
     for (const speciesId of SPECIES_IDS) {
       const sheet = createColoringSheet(speciesId);
       const result = scanColoringSheet(sheet);

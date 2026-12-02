@@ -428,11 +428,13 @@ function decodeBarcodeAndSpecies(img: RgbaImage, invH: Matrix3): SpeciesId | nul
     readBits.push(sum / samples < threshold ? 1 : 0);
   }
 
+  const dataBits = SHEET_LAYOUT.barcode.dataBitCount;
+  const endIdx = 2 + dataBits;
   const syncErrors =
     (readBits[0] !== SHEET_LAYOUT.barcode.startSync[0] ? 1 : 0) +
     (readBits[1] !== SHEET_LAYOUT.barcode.startSync[1] ? 1 : 0) +
-    (readBits[8] !== SHEET_LAYOUT.barcode.endSync[0] ? 1 : 0) +
-    (readBits[9] !== SHEET_LAYOUT.barcode.endSync[1] ? 1 : 0);
+    (readBits[endIdx] !== SHEET_LAYOUT.barcode.endSync[0] ? 1 : 0) +
+    (readBits[endIdx + 1] !== SHEET_LAYOUT.barcode.endSync[1] ? 1 : 0);
   if (syncErrors > 1) {
     return null;
   }
@@ -441,7 +443,7 @@ function decodeBarcodeAndSpecies(img: RgbaImage, invH: Matrix3): SpeciesId | nul
   let bestDist = 99;
   for (const spec of SPECIES_LIST) {
     let dist = 0;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < dataBits; i++) {
       if (readBits[2 + i] !== spec.barcodeBits[i]) {
         dist++;
       }

@@ -76,6 +76,88 @@ const SPECIES_DEFORMERS: Record<SpeciesId, VertexDeformer> = {
     }
     return [0, 0];
   },
+  whale(nx, _ny, baseWidth, baseHeight, phase, boost) {
+    // Deep gentle tail undulation (head left nx=0, tail right nx=1)
+    const tailWeight = Math.pow(nx, 1.55);
+    return [
+      Math.cos(phase * 0.65 - nx * 1.8) * baseWidth * 0.01 * tailWeight,
+      Math.sin(phase * 0.65 - nx * 3.0) * baseHeight * 0.08 * tailWeight * boost,
+    ];
+  },
+  shark(nx, _ny, baseWidth, baseHeight, phase, boost) {
+    // Sleek assertive tail swish (head left nx=0, tail right nx=1)
+    const tailWeight = Math.pow(nx, 1.45);
+    return [
+      -Math.abs(Math.sin(phase * 1.15 - nx * 4.0)) * baseWidth * 0.015 * tailWeight,
+      Math.sin(phase * 1.15 - nx * 4.0) * baseHeight * 0.09 * tailWeight * boost,
+    ];
+  },
+  octopus(nx, ny, baseWidth, baseHeight, phase, boost) {
+    // Dome breathes gently; lower tentacles wave organically
+    const pulse = Math.sin(phase * 0.85);
+    if (ny < 0.48) {
+      return [(nx - 0.5) * baseWidth * pulse * 0.045 * boost, -pulse * baseHeight * 0.03 * boost];
+    }
+    const armWeight = (ny - 0.44) / 0.56;
+    return [
+      Math.sin(phase * 1.5 - ny * 4.4 + (nx - 0.5) * 3.0) * baseWidth * 0.075 * armWeight * boost,
+      Math.cos(phase * 1.1 + nx * 4.0) * baseHeight * 0.025 * armWeight * boost,
+    ];
+  },
+  seahorse(nx, ny, baseWidth, baseHeight, phase, boost) {
+    // Upright gentle bobbing with curled tail swaying at bottom
+    const tailWeight = Math.pow(ny, 1.4);
+    return [
+      Math.sin(phase * 1.3 - ny * 3.6) * baseWidth * 0.065 * tailWeight * boost,
+      Math.sin(phase * 0.9 + nx * 1.5) * baseHeight * 0.028 * boost,
+    ];
+  },
+  manta(nx, ny, _baseWidth, baseHeight, phase, boost) {
+    // Graceful wing-like pectoral fin flapping along top & bottom edges
+    const wingDist = Math.abs(ny - 0.5) * 2;
+    const flap = Math.sin(phase * 0.8 - nx * 2.4) * baseHeight * 0.1 * wingDist * boost;
+    return [0, flap];
+  },
+  pufferfish(nx, ny, baseWidth, baseHeight, phase, boost) {
+    // Chubby playful puffing + fast little tail flutter
+    const puff = Math.sin(phase * 1.1) * 0.055 * boost;
+    const tailWeight = Math.pow(nx, 2.0);
+    return [
+      (nx - 0.5) * baseWidth * puff,
+      (ny - 0.5) * baseHeight * puff + Math.sin(phase * 2.2 - nx * 4.5) * baseHeight * 0.05 * tailWeight * boost,
+    ];
+  },
+  angelfish(nx, ny, baseWidth, baseHeight, phase, boost) {
+    // Flowing ribbon-like dorsal/ventral fins + tail wave
+    const finWeight = Math.abs(ny - 0.5) * 1.5 + Math.pow(nx, 1.5);
+    return [
+      -Math.abs(Math.sin(phase * 0.95 - nx * 3.4)) * baseWidth * 0.015 * finWeight,
+      Math.sin(phase * 0.95 - nx * 3.4) * baseHeight * 0.065 * finWeight * boost,
+    ];
+  },
+  mermaid(nx, ny, baseWidth, baseHeight, phase, boost) {
+    // Graceful fairy-tale swimming wave: hair flows top-right, fishtail sweeps right
+    const tailWeight = Math.pow(nx, 1.35);
+    const hairWave = ny < 0.45 ? Math.sin(phase * 1.2 - nx * 4.0) * baseHeight * 0.035 * nx : 0;
+    return [
+      Math.cos(phase * 0.85 - nx * 2.2) * baseWidth * 0.012 * tailWeight,
+      Math.sin(phase * 0.85 - nx * 3.5) * baseHeight * 0.095 * tailWeight * boost + hairWave,
+    ];
+  },
+  narwhal(nx, _ny, baseWidth, baseHeight, phase, boost) {
+    // Keep unicorn horn at nx=0 steady; undulate body and tail smoothly
+    const bodyWeight = Math.pow(Math.max(0, (nx - 0.22) / 0.78), 1.4);
+    return [
+      Math.cos(phase * 0.85 - nx * 2.2) * baseWidth * 0.01 * bodyWeight,
+      Math.sin(phase * 0.85 - nx * 3.4) * baseHeight * 0.085 * bodyWeight * boost,
+    ];
+  },
+  seadragon(nx, ny, baseWidth, baseHeight, phase, boost) {
+    // Serpentine fairytale dragon wave along entire body & leafy fins
+    const bodyWave = Math.sin(phase * 1.05 - nx * 4.2) * baseHeight * 0.085 * Math.pow(nx, 1.15) * boost;
+    const leafFlutter = Math.sin(phase * 2.1 + nx * 6.0 + ny * 3.0) * baseWidth * 0.018 * boost;
+    return [leafFlutter, bodyWave];
+  },
 };
 
 /**

@@ -5,6 +5,16 @@ export const SPECIES_IDS = [
   'turtle',
   'crab',
   'clownfish',
+  'whale',
+  'shark',
+  'octopus',
+  'seahorse',
+  'manta',
+  'pufferfish',
+  'angelfish',
+  'mermaid',
+  'narwhal',
+  'seadragon',
 ] as const;
 
 export type SpeciesId = (typeof SPECIES_IDS)[number];
@@ -18,8 +28,8 @@ export interface SpeciesSpec {
   readonly outlineUrl: string;
   readonly defaultFacing: FacingDirection;
   readonly habitat: HabitatZone;
-  /** 6-bit [6,3] linear code (min Hamming distance 3 across all species) */
-  readonly barcodeBits: readonly [number, number, number, number, number, number];
+  /** 7-bit Hamming [7,4] linear code (min Hamming distance 3 across all 16 species) */
+  readonly barcodeBits: readonly [number, number, number, number, number, number, number];
   /** Default base width in logical Aquarium pixels */
   readonly baseDisplayWidth: number;
 }
@@ -31,7 +41,7 @@ export const SPECIES_CATALOG: Record<SpeciesId, SpeciesSpec> = {
     outlineUrl: './templates/dolphin-outline.png',
     defaultFacing: 'left',
     habitat: 'upper-mid',
-    barcodeBits: [0, 0, 1, 0, 1, 1],
+    barcodeBits: [0, 0, 0, 0, 0, 0, 0],
     baseDisplayWidth: 168,
   },
   jellyfish: {
@@ -40,7 +50,7 @@ export const SPECIES_CATALOG: Record<SpeciesId, SpeciesSpec> = {
     outlineUrl: './templates/jellyfish-outline.png',
     defaultFacing: 'front',
     habitat: 'all-water',
-    barcodeBits: [0, 1, 0, 1, 1, 0],
+    barcodeBits: [0, 0, 0, 1, 1, 1, 1],
     baseDisplayWidth: 112,
   },
   squid: {
@@ -49,7 +59,7 @@ export const SPECIES_CATALOG: Record<SpeciesId, SpeciesSpec> = {
     outlineUrl: './templates/squid-outline.png',
     defaultFacing: 'front',
     habitat: 'all-water',
-    barcodeBits: [0, 1, 1, 1, 0, 1],
+    barcodeBits: [0, 0, 1, 0, 0, 1, 1],
     baseDisplayWidth: 118,
   },
   turtle: {
@@ -58,7 +68,7 @@ export const SPECIES_CATALOG: Record<SpeciesId, SpeciesSpec> = {
     outlineUrl: './templates/turtle-outline.png',
     defaultFacing: 'right',
     habitat: 'mid-water',
-    barcodeBits: [1, 0, 0, 1, 0, 1],
+    barcodeBits: [0, 0, 1, 1, 1, 0, 0],
     baseDisplayWidth: 150,
   },
   crab: {
@@ -67,7 +77,7 @@ export const SPECIES_CATALOG: Record<SpeciesId, SpeciesSpec> = {
     outlineUrl: './templates/crab-outline.png',
     defaultFacing: 'front',
     habitat: 'seabed',
-    barcodeBits: [1, 0, 1, 1, 1, 0],
+    barcodeBits: [0, 1, 0, 0, 1, 0, 1],
     baseDisplayWidth: 126,
   },
   clownfish: {
@@ -76,8 +86,98 @@ export const SPECIES_CATALOG: Record<SpeciesId, SpeciesSpec> = {
     outlineUrl: './templates/clownfish-outline.png',
     defaultFacing: 'left',
     habitat: 'mid-water',
-    barcodeBits: [1, 1, 0, 0, 1, 1],
+    barcodeBits: [0, 1, 0, 1, 0, 1, 0],
     baseDisplayWidth: 132,
+  },
+  whale: {
+    id: 'whale',
+    name: '藍鯨',
+    outlineUrl: './templates/whale-outline.png',
+    defaultFacing: 'left',
+    habitat: 'upper-mid',
+    barcodeBits: [0, 1, 1, 0, 1, 1, 0],
+    baseDisplayWidth: 196,
+  },
+  shark: {
+    id: 'shark',
+    name: '小鯊魚',
+    outlineUrl: './templates/shark-outline.png',
+    defaultFacing: 'left',
+    habitat: 'upper-mid',
+    barcodeBits: [0, 1, 1, 1, 0, 0, 1],
+    baseDisplayWidth: 168,
+  },
+  octopus: {
+    id: 'octopus',
+    name: '章魚',
+    outlineUrl: './templates/octopus-outline.png',
+    defaultFacing: 'front',
+    habitat: 'all-water',
+    barcodeBits: [1, 0, 0, 0, 1, 1, 0],
+    baseDisplayWidth: 130,
+  },
+  seahorse: {
+    id: 'seahorse',
+    name: '海馬',
+    outlineUrl: './templates/seahorse-outline.png',
+    defaultFacing: 'right',
+    habitat: 'mid-water',
+    barcodeBits: [1, 0, 0, 1, 0, 0, 1],
+    baseDisplayWidth: 102,
+  },
+  manta: {
+    id: 'manta',
+    name: '鬼蝠魟',
+    outlineUrl: './templates/manta-outline.png',
+    defaultFacing: 'left',
+    habitat: 'upper-mid',
+    barcodeBits: [1, 0, 1, 0, 1, 0, 1],
+    baseDisplayWidth: 176,
+  },
+  pufferfish: {
+    id: 'pufferfish',
+    name: '河豚',
+    outlineUrl: './templates/pufferfish-outline.png',
+    defaultFacing: 'left',
+    habitat: 'mid-water',
+    barcodeBits: [1, 0, 1, 1, 0, 1, 0],
+    baseDisplayWidth: 124,
+  },
+  angelfish: {
+    id: 'angelfish',
+    name: '神仙魚',
+    outlineUrl: './templates/angelfish-outline.png',
+    defaultFacing: 'left',
+    habitat: 'mid-water',
+    barcodeBits: [1, 1, 0, 0, 0, 1, 1],
+    baseDisplayWidth: 136,
+  },
+  mermaid: {
+    id: 'mermaid',
+    name: '美人魚',
+    outlineUrl: './templates/mermaid-outline.png',
+    defaultFacing: 'left',
+    habitat: 'upper-mid',
+    barcodeBits: [1, 1, 0, 1, 1, 0, 0],
+    baseDisplayWidth: 164,
+  },
+  narwhal: {
+    id: 'narwhal',
+    name: '獨角鯨',
+    outlineUrl: './templates/narwhal-outline.png',
+    defaultFacing: 'left',
+    habitat: 'upper-mid',
+    barcodeBits: [1, 1, 1, 0, 0, 0, 0],
+    baseDisplayWidth: 184,
+  },
+  seadragon: {
+    id: 'seadragon',
+    name: '海龍',
+    outlineUrl: './templates/seadragon-outline.png',
+    defaultFacing: 'left',
+    habitat: 'all-water',
+    barcodeBits: [1, 1, 1, 1, 1, 1, 1],
+    baseDisplayWidth: 162,
   },
 };
 
